@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRONTLINE: Territory War</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Inter,system-ui,Arial}
+canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}
+.top{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:min(650px,90vw);text-align:center}
+h1{font-size:clamp(16px,2.4vw,25px);letter-spacing:5px;margin:0 0 7px;color:#e9f2f7}
+#timer{font-size:27px;font-weight:900;font-variant-numeric:tabular-nums}
+#scores{display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin:7px 0}
+.track{height:13px;background:#1a2530;border:1px solid #b9c9d4;border-radius:20px;overflow:hidden;display:flex}
+#bluebar{background:#26a9ff;width:50%;transition:width .25s}#redbar{background:#ff4d4d;flex:1}
+.panel{position:absolute;left:16px;top:16px;background:#101820bb;border:1px solid #ffffff30;border-radius:12px;padding:12px 15px;font-size:13px;line-height:1.55}
+#right{left:auto;right:16px;text-align:right}#bottom{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);text-align:center;font-size:13px}
+#cross{font-size:25px;font-weight:300;color:#fff;line-height:1}
+#weapon{font-size:20px;font-weight:900;letter-spacing:2px}
+#message{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-size:clamp(20px,4vw,40px);font-weight:900;text-align:center;letter-spacing:2px}
+#start{position:fixed;inset:0;background:linear-gradient(130deg,#08131deF,#162b3bee);display:grid;place-items:center;z-index:5}
+.card{width:min(560px,92vw);padding:30px;border:1px solid #ffffff35;border-radius:20px;background:#142433ee;box-shadow:0 25px 80px #0009;text-align:center}
+.card h2{font-size:30px;letter-spacing:4px;margin:0 0 8px}.card p{color:#c4d2dc;line-height:1.55}
+button{border:0;border-radius:10px;padding:14px 28px;background:#2ca8ff;color:#061522;font-weight:900;font-size:16px;cursor:pointer}
+#hint{font-size:12px;color:#9eb1c0}
+#touch{position:fixed;bottom:20px;right:18px;display:none;gap:8px;z-index:3}
+#touch button{padding:16px;background:#243b50dd;color:white;border:1px solid #ffffff55}
+@media(max-width:700px){.panel{font-size:11px;padding:8px 10px}.top{top:8px}#right{top:95px}#touch{display:flex}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="top"><h1>FRONTLINE · OPERATION VALLEY</h1><div id="timer">22:00</div><div id="scores"><span style="color:#45baff">BLUE TEAM <b id="bs">0</b></span><span style="color:#ff6969">RED TEAM <b id="rs">0</b></span></div><div class="track"><div id="bluebar"></div><div id="redbar"></div></div></div>
+ <div class="panel">🟦 DITT LAG<br>Poäng: <b id="mypoints">0</b><br>Elimineringar: <b id="kills">0</b><br>Land: <b id="myland">50%</b></div>
+ <div class="panel" id="right">UPPDRAG<br>Ta kontroll över zonerna<br>och håll dem!<br><br>⚡ PULSLADDNINGAR: <b id="bombs">0</b><br><span style="color:#b9d5e5">G: använd laddning</span></div>
+ <div id="message"></div>
+ <div id="bottom"><div id="cross">+</div><div id="weapon">FIELD RIFLE</div><div id="ammo" style="font-weight:800">AMMO 30 / 30</div><div id="hint">WASD: rör dig · Mus: sikta · Klick: skjut · Shift: spring · R: ladda om · G: pulsladdning · ESC: släpp musen</div></div>
+</div>
+<div id="touch"><button id="fire">SKJUT</button><button id="jump">HOPP</button></div>
+<div id="start"><div class="card"><h2>FRONTLINE</h2><p><b>22 minuter. Två lag. Ett slag om dalen.</b><br>Ta zoner för att utöka ditt lags territorium. Elimineringar ger poäng. Hitta blåmarkerade förrådslådor för pulsladdningar. Tryck G nära en byggnad för en stiliserad spel-effekt som tar bort den. När tiden tar slut vinner laget med mest land, med poäng som skiljeregel.</p><p id="hint">Blått lag mot rött lag · realistiskt inspirerad utomhusmiljö · Inga realistiska vapen</p><button id="play">STARTA MATCH</button><p id="hint">Dator: klicka i spelet för att låsa musen. Mobil: använd touchknapparna.</p></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let scene,camera,renderer,clock,player,keys={},yaw=0,pitch=0,started=false,ended=false,elapsed=0,ammo=30,reload=0,fireCooldown=0,kills=0,myPoints=0,blue=50,red=50,blueScore=0,redScore=0;
+const bots=[],zones=[],bullets=[],effects=[],destructibleBuildings=[],bombCrates=[];
+const ARENA=72, BLUE=0x28aaff, RED=0xff4b4b;
+function mat(color,rough=.8){return new THREE.MeshStandardMaterial({color,roughness:rough})}
+function box(x,y,z,sx,sy,sz,m){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);scene.add(o);return o}
+function init(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0xa9c3d0);scene.fog=new THREE.Fog(0xa9c3d0,90,160);
+ camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,23);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xe4f5ff,0x35404b,2));
+ let sun=new THREE.DirectionalLight(0xffedcf,2.6);sun.position.set(-35,55,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+ // Outdoor battlefield: a broad grassy valley with distant hills and a small abandoned settlement.
+ // Procedural ground texture: mottled grass, bare soil and small stones.
+ const groundCanvas=document.createElement('canvas');groundCanvas.width=512;groundCanvas.height=512;
+ const gx=groundCanvas.getContext('2d');gx.fillStyle='#526746';gx.fillRect(0,0,512,512);
+ for(let i=0;i<18000;i++){let x=Math.random()*512,y=Math.random()*512,r=Math.random()*2.2+.4;gx.fillStyle=Math.random()>.5?'rgba(147,153,91,.22)':'rgba(24,43,29,.22)';gx.beginPath();gx.arc(x,y,r,0,Math.PI*2);gx.fill()}
+ const groundTex=new THREE.CanvasTexture(groundCanvas);groundTex.wrapS=groundTex.wrapT=THREE.RepeatWrapping;groundTex.repeat.set(5,5);
+ const groundMat=new THREE.MeshStandardMaterial({map:groundTex,roughness:1});
+ let ground=new THREE.Mesh(new THREE.PlaneGeometry(ARENA,ARENA,48,48),groundMat);
+ ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+ // subtle dirt tracks
+ const dirt=mat(0x79694e);let road=new THREE.Mesh(new THREE.PlaneGeometry(9,ARENA),dirt);road.rotation.x=-Math.PI/2;road.position.set(0,-.08,0);scene.add(road);
+ // distant hills
+ const hillMat=[mat(0x657d63),mat(0x71866a),mat(0x536b59)];
+ for(let i=0;i<14;i++){let r=12+Math.random()*12;let h=7+Math.random()*13;let a=i/14*Math.PI*2;let hill=new THREE.Mesh(new THREE.ConeGeometry(r,h,9),hillMat[i%3]);hill.position.set(Math.cos(a)*57,h/2-1,Math.sin(a)*57);hill.scale.z=.75;hill.castShadow=true;scene.add(hill)}
+ // scattered trees around the playable area
+ function tree(x,z,s=1){let g=new THREE.Group();let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,2.4*s,7),mat(0x57402b));trunk.position.y=1.2*s;g.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(1.25*s,3.3*s,8),mat(0x31543a));crown.position.y=3.1*s;g.add(crown);let crown2=new THREE.Mesh(new THREE.ConeGeometry(.9*s,2.5*s,8),mat(0x3f6944));crown2.position.y=4.1*s;g.add(crown2);g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(g)}
+ for(let i=0;i<52;i++){let x=(Math.random()-.5)*68,z=(Math.random()-.5)*68;if(Math.abs(x)<12&&Math.abs(z)<12)continue;tree(x,z,.7+Math.random()*.7)}
+ // low walls, sandbag cover and abandoned rural buildings
+ const wall=mat(0x77796f),cover=mat(0x8b8068),accent=mat(0xaaa18c);
+ for(let i=-1;i<=1;i++){let a=box(i*24,1.5,-35,20,3,1,wall);a.castShadow=true;let b=box(i*24,1.5,35,20,3,1,wall);b.castShadow=true}
+ function building(x,z,w,d,h){let g=new THREE.Group();let base=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(0x9b927f));base.position.y=h/2;g.add(base);let roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.78,1.7,4),mat(0x554b42));roof.rotation.y=Math.PI/4;roof.position.y=h+.65;g.add(roof);for(let sx of [-1,1]){let win=new THREE.Mesh(new THREE.BoxGeometry(.8,1,.08),mat(0x263943));win.position.set(sx*w*.25,h*.58,d/2+.05);g.add(win);let sill=new THREE.Mesh(new THREE.BoxGeometry(1,.1,.18),mat(0x625e55));sill.position.set(sx*w*.25,h*.58-.55,d/2+.08);g.add(sill)}let door=new THREE.Mesh(new THREE.BoxGeometry(.85,1.8,.12),mat(0x51483c));door.position.set(0,.9,d/2+.07);g.add(door);g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(g);destructibleBuildings.push({group:g,x,z,alive:true})}
+ building(-27,-27,8,7,5);building(27,27,9,7,5);building(-28,27,7,8,4.5);building(28,-27,8,8,5);
+ for(let i=0;i<20;i++){let x=(Math.random()-.5)*55,z=(Math.random()-.5)*55;if(Math.abs(x)<9&&Math.abs(z)<9)continue;let w=2+Math.random()*2.5,h=.8+Math.random()*1.1;let o=box(x,h/2,z,w,h,1.2,cover);o.castShadow=true;o.receiveShadow=true}
+ // Arcade-style supply crates. Collecting one grants a fictional pulse charge.
+ for(let i=0;i<5;i++){let x=(Math.random()-.5)*48,z=(Math.random()-.5)*48;let crate=new THREE.Group();let c=new THREE.Mesh(new THREE.BoxGeometry(.9,.75,.9),mat(0x315b68));crate.add(c);let stripe=new THREE.Mesh(new THREE.BoxGeometry(1,.12,1),mat(0x72d8ff));stripe.position.y=.12;crate.add(stripe);crate.position.set(x,.55,z);scene.add(crate);bombCrates.push({group:crate,active:true})}
+ // central capture point: a weathered concrete checkpoint
+ box(0,1.1,0,9,2.2,9,mat(0x777d7b));box(0,2.3,0,5,.25,5,accent);
+ // zone pads
+ const positions=[[-21,-20],[21,-20],[-21,20],[21,20],[0,0]];
+ positions.forEach((p,i)=>{let g=new THREE.Group();g.position.set(p[0],.02,p[1]);scene.add(g);let pad=new THREE.Mesh(new THREE.CylinderGeometry(5,5,.12,32),new THREE.MeshStandardMaterial({color:0x9baeb5,transparent:true,opacity:.65,emissive:0x1b2b35}));g.add(pad);let ring=new THREE.Mesh(new THREE.TorusGeometry(4.5,.14,8,48),mat(0xffffff));ring.rotation.x=Math.PI/2;ring.position.y=.2;g.add(ring);let pole=box(p[0],0,p[1],.01,.01,.01,mat(0xffffff));let beacon=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,4,10),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x222222}));beacon.position.y=2;g.add(beacon);zones.push({x:p[0],z:p[1],owner:0,progress:0,ring,beacon,pad});});
+ // player gun
+ player={pos:new THREE.Vector3(0,1.7,23),vel:new THREE.Vector3(),health:100,team:0};
+ let gun=new THREE.Group();let body=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.72),mat(0x202923));body.position.set(.32,-.28,-.55);gun.add(body);let topRail=new THREE.Mesh(new THREE.BoxGeometry(.08,.07,.58),mat(0x101715));topRail.position.set(.32,-.16,-.57);gun.add(topRail);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.5,12),mat(0x46534a));barrel.rotation.x=Math.PI/2;barrel.position.set(.32,-.25,-1.02);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.13,.3,.18),mat(0x303a32));grip.position.set(.32,-.48,-.4);gun.add(grip);let glove=new THREE.Mesh(new THREE.BoxGeometry(.24,.16,.3),mat(0x52604d));glove.position.set(.3,-.48,-.13);gun.add(glove);camera.add(gun);scene.add(camera);
+ // bots
+ for(let i=0;i<12;i++)spawnBot(i%2===0?1:0,i);
+ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+ document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG')usePulse()});document.addEventListener('keyup',e=>keys[e.code]=false);
+ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.35,Math.min(1.35,pitch));}});
+ renderer.domElement.addEventListener('click',()=>{if(started&&!ended&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();else shoot()});
+ document.addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement===renderer.domElement)shoot()});
+ $('play').onclick=()=>{$('start').style.display='none';started=true;clock=new THREE.Clock();renderer.domElement.requestPointerLock?.();animate()};
+ $('fire').ontouchstart=e=>{e.preventDefault();shoot()};$('jump').ontouchstart=e=>{e.preventDefault();player.vel.y=7};
+}
+function spawnBot(team,i){
+ let group=new THREE.Group();
+ const uniform=mat(team===0?0x4a6550:0x76504a),dark=mat(0x303a35),gear=mat(0x3c4940),skin=mat(0xb98d70),helmet=mat(team===0?0x526b58:0x78534c);
+ // Detailed fictional field-uniform character silhouette.
+ let torso=new THREE.Mesh(new THREE.BoxGeometry(.78,.88,.42),uniform);torso.position.y=1.25;group.add(torso);
+ let vest=new THREE.Mesh(new THREE.BoxGeometry(.82,.58,.46),gear);vest.position.set(0,1.28,-.015);group.add(vest);
+ for(let k=-1;k<=1;k++){let pouch=new THREE.Mesh(new THREE.BoxGeometry(.19,.2,.1),dark);pouch.position.set(k*.24,1.22,-.27);group.add(pouch)}
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),skin);head.position.y=1.92;group.add(head);
+ let helm=new THREE.Mesh(new THREE.SphereGeometry(.29,16,10,0,Math.PI*2,0,Math.PI*.62),helmet);helm.position.y=2.02;group.add(helm);
+ let brim=new THREE.Mesh(new THREE.BoxGeometry(.56,.07,.37),helmet);brim.position.set(0,1.99,-.12);group.add(brim);
+ let faceCover=new THREE.Mesh(new THREE.BoxGeometry(.35,.2,.08),dark);faceCover.position.set(0,1.84,-.235);group.add(faceCover);
+ // Team marker is an armband rather than brightly coloured armour.
+ let band=new THREE.Mesh(new THREE.BoxGeometry(.13,.2,.46),mat(team===0?0x248bd0:0xc3423e));band.position.set(.43,1.42,0);group.add(band);
+ for(let side of [-1,1]){
+   let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,4,8),uniform);arm.position.set(side*.51,1.24,-.01);arm.rotation.z=side*.16;group.add(arm);
+   let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.53,4,8),dark);leg.position.set(side*.2,.48,0);group.add(leg);
+   let boot=new THREE.Mesh(new THREE.BoxGeometry(.27,.16,.42),dark);boot.position.set(side*.2,.12,-.06);group.add(boot);
+ }
+ let pack=new THREE.Mesh(new THREE.BoxGeometry(.48,.62,.22),gear);pack.position.set(0,1.34,.31);group.add(pack);
+ group.position.set(team===0?-25+Math.random()*10:15+Math.random()*10,0,team===0?20+Math.random()*8:-20+Math.random()*8);
+ group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ scene.add(group);bots.push({group,team,hp:100,alive:true,respawn:0,shoot:Math.random()*2,dir:new THREE.Vector3(),speed:2.5+Math.random(),target:null});
+}
+function shoot(){if(!started||ended||fireCooldown>0||reload>0)return;if(ammo<=0){reload=1.5;return}ammo--;fireCooldown=.18;let dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);let ray=new THREE.Raycaster(camera.position,dir,0,65);let targets=bots.filter(b=>b.alive&&b.team===1);let hits=ray.intersectObjects(targets.flatMap(b=>b.group.children),false);if(hits.length){let bot=targets.find(b=>b.group.children.includes(hits[0].object));if(bot){bot.hp-=50;flash(bot.group);if(bot.hp<=0){bot.alive=false;bot.group.visible=false;bot.respawn=5;kills++;myPoints+=100;blueScore+=100;updateHud()}}}if(ammo===0)reload=1.5}
+function flash(g){g.children.forEach(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0x661111)});setTimeout(()=>g.children.forEach(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(0)}),120)}
+function updateHud(){ $('ammo').textContent='AMMO '+ammo+' / 30'+(reload>0?' · RELOADING':''); $('bombs').textContent=bombCharges; $('mypoints').textContent=myPoints;$('kills').textContent=kills;$('bs').textContent=blueScore;$('rs').textContent=redScore;$('myland').textContent=Math.round(blue)+'%';$('bluebar').style.width=blue+'%';$('redbar').style.width=red+'%'}
+function usePulse(){
+ if(!started||ended||bombCharges<=0)return;
+ bombCharges--;
+ // A clearly fictional game ability: a bright pulse field that removes a nearby
+ // destructible game building. It has no real-world explosive behaviour.
+ let target=destructibleBuildings.filter(b=>b.alive).sort((a,b)=>Math.hypot(a.x-player.pos.x,a.z-player.pos.z)-Math.hypot(b.x-player.pos.x,b.z-player.pos.z))[0];
+ if(!target||Math.hypot(target.x-player.pos.x,target.z-player.pos.z)>32){$('message').textContent='INGEN BYGGNAD I RÄCKVIDD';setTimeout(()=>{if(!$('message').textContent.includes('WINS'))$('message').textContent=''},900);updateHud();return}
+ target.alive=false;
+ let center=new THREE.Vector3(target.x,.25,target.z);
+ let ring=new THREE.Mesh(new THREE.TorusGeometry(1,.3,10,48),new THREE.MeshBasicMaterial({color:0x8be8ff,transparent:true,opacity:.95}));
+ ring.rotation.x=Math.PI/2;ring.position.copy(center);scene.add(ring);
+ let flash=new THREE.PointLight(0x80dcff,9,24);flash.position.set(target.x,3,target.z);scene.add(flash);
+ pulseEffects.push({ring,flash,age:0});
+ // Remove the building as a stylized destruction effect, not a physical simulation.
+ scene.remove(target.group);
+ $('message').textContent='PULSE STRIKE!';
+ setTimeout(()=>{if($('message').textContent==='PULSE STRIKE!')$('message').textContent=''},1100);
+ myPoints+=50;blueScore+=50;updateHud();
+}
+function update(dt){
+ elapsed+=dt;let left=Math.max(0,1320-elapsed);$('timer').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(Math.floor(left%60)).padStart(2,'0');
+ if(left<=0){ended=true;$('message').innerHTML=blue>red?'BLUE TEAM WINS!':red>blue?'RED TEAM WINS!':'DRAW!';document.exitPointerLock?.();return}
+ camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+ let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();
+ if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+ if(move.lengthSq())move.normalize().multiplyScalar((keys.ShiftLeft?11:7)*dt);
+ player.pos.add(move);player.pos.x=THREE.MathUtils.clamp(player.pos.x,-33,33);player.pos.z=THREE.MathUtils.clamp(player.pos.z,-33,33);
+ player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;if(player.pos.y<1.7){player.pos.y=1.7;player.vel.y=0}if(keys.Space&&player.pos.y<=1.71)player.vel.y=7;
+ camera.position.copy(player.pos);
+ if(keys.KeyR&&ammo<30&&reload<=0)reload=1.5;if(reload>0){reload-=dt;if(reload<=0)ammo=30}if(fireCooldown>0)fireCooldown-=dt;
+ // territory: player presence and bots affect each zone
+ let blueHeld=0,redHeld=0;
+ zones.forEach(z=>{let bc=0,rc=0;let d=Math.hypot(player.pos.x-z.x,player.pos.z-z.z);if(d<5.5)bc+=1.5;
+ bots.forEach(b=>{if(b.alive&&Math.hypot(b.group.position.x-z.x,b.group.position.z-z.z)<6){if(b.team===0)bc++;else rc++}});
+ let diff=bc-rc;if(diff!==0)z.progress=THREE.MathUtils.clamp(z.progress+diff*dt*5,-100,100);
+ if(z.progress>25)z.owner=1;if(z.progress<-25)z.owner=-1;
+ z.ring.material.color.setHex(z.owner===1?BLUE:z.owner===-1?RED:0xffffff);z.beacon.material.color.setHex(z.owner===1?BLUE:z.owner===-1?RED:0xffffff);
+ if(z.owner===1)blueHeld++;if(z.owner===-1)redHeld++;
+ });
+ blue=50+(blueHeld-redHeld)*10;red=100-blue;
+ blueScore+=blueHeld*dt*.8;redScore+=redHeld*dt*.8;
+ // bot movement and fire
+ bots.forEach(b=>{if(!b.alive){b.respawn-=dt;if(b.respawn<=0){b.alive=true;b.hp=100;b.group.visible=true;b.group.position.set(b.team===0?-24:24,0,(Math.random()-.5)*35)}return}
+ let nearest=null,dist=1e9;if(b.team===1){if(Math.hypot(player.pos.x-b.group.position.x,player.pos.z-b.group.position.z)<28){nearest=player;dist=Math.hypot(player.pos.x-b.group.position.x,player.pos.z-b.group.position.z)}}else{bots.filter(x=>x.alive&&x.team===1).forEach(x=>{let d=b.group.position.distanceTo(x.group.position);if(d<dist){dist=d;nearest=x}})}
+ if(nearest&&dist>7){let p=nearest.pos||nearest.group.position;let v=new THREE.Vector3(p.x-b.group.position.x,0,p.z-b.group.position.z).normalize();b.group.position.addScaledVector(v,b.speed*dt);b.group.rotation.y=Math.atan2(v.x,v.z)}
+ else if(!nearest){let z=zones.reduce((a,c)=>Math.hypot(c.x-b.group.position.x,c.z-b.group.position.z)<Math.hypot(a.x-b.group.position.x,a.z-b.group.position.z)?c:a,zones[0]);let v=new THREE.Vector3(z.x-b.group.position.x,0,z.z-b.group.position.z).normalize();b.group.position.addScaledVector(v,b.speed*.7*dt);b.group.rotation.y=Math.atan2(v.x,v.z)}
+ b.shoot-=dt;if(b.team===1&&dist<22&&b.shoot<=0){b.shoot=1.8+Math.random();if(Math.random()<.22){myPoints=Math.max(0,myPoints-5);$('mypoints').textContent=myPoints}}
+ });
+ bombCrates.forEach(c=>{if(c.active&&Math.hypot(player.pos.x-c.group.position.x,player.pos.z-c.group.position.z)<2.2){c.active=false;c.group.visible=false;bombCharges++;$('message').textContent='PULSLADDNING HÄMTAD';setTimeout(()=>{if($('message').textContent==='PULSLADDNING HÄMTAD')$('message').textContent=''},900)}});
+ pulseEffects.forEach((e,i)=>{e.age+=dt;e.ring.scale.setScalar(1+e.age*7);e.ring.material.opacity=Math.max(0,1-e.age/1.1);e.flash.intensity=Math.max(0,9-e.age*10);if(e.age>1.1){scene.remove(e.ring);scene.remove(e.flash);pulseEffects.splice(i,1)}});
+ updateHud();
+}
+function animate(){if(!started)return;requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);if(!ended)update(dt);renderer.render(scene,camera)}
+init();
+})();
+</script>
+</body></html>
