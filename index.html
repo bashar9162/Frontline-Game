@@ -1,122 +1,50 @@
 <!doctype html>
 <html lang="sv">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>FRONTLINE: OPERATION VALLEY</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>FRONTLINE: Operation Valley</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a18;font-family:Arial,sans-serif;color:#fff;touch-action:none}
-canvas{display:block;width:100vw;height:100vh}
-#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}
-#top{display:flex;justify-content:space-between;align-items:flex-start;padding:12px;gap:8px}
-.panel{background:#101a18cc;border:1px solid #ffffff30;border-radius:12px;padding:9px 12px;font-weight:700}
-#title{font-size:clamp(13px,3vw,20px);letter-spacing:1px}
-#timer{font-size:clamp(20px,5vw,30px);text-align:center}
-#scores{font-size:14px;line-height:1.6;text-align:right}
-#help{position:fixed;left:12px;bottom:12px;max-width:48%;font-size:12px;line-height:1.4}
-#controls{position:fixed;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:5px;pointer-events:auto}
-.ctrl{border:1px solid #ffffff55;background:#172a27cc;color:white;border-radius:14px;font-size:20px;font-weight:bold;touch-action:none}
-#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
-#start{position:fixed;inset:0;background:linear-gradient(#07110dcc,#07110df2);display:flex;align-items:center;justify-content:center;padding:20px}
-.card{width:min(520px,94vw);background:#172521;border:1px solid #ffffff33;border-radius:20px;padding:24px;text-align:center;box-shadow:0 20px 70px #0009}
-.card h1{font-size:clamp(25px,6vw,42px);margin:0 0 8px;letter-spacing:2px}
-.card p{color:#d2dfd8;line-height:1.5}
-#startBtn{border:0;border-radius:12px;padding:15px 26px;background:#48b879;color:#06150d;font-size:18px;font-weight:900}
-#notice{position:fixed;top:24%;left:50%;transform:translateX(-50%);background:#101a18dd;padding:10px 16px;border-radius:10px;font-weight:bold;display:none}
-@media(min-width:800px){#controls{opacity:.55}#help{max-width:360px}}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18231c;color:#fff;font-family:Arial,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}#top{display:flex;justify-content:space-between;padding:10px;gap:8px}.panel{background:#101a18bb;border:1px solid #ffffff35;border-radius:10px;padding:8px 11px;font-weight:bold}#title{font-size:14px}#timer{font-size:24px}#scores{text-align:right;font-size:13px;line-height:1.6}#hint{position:fixed;left:10px;bottom:10px;max-width:45%;font-size:11px;line-height:1.4}#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:24px;color:#fff9}#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#08120dcc,#08120df2);padding:18px;z-index:5}.card{width:min(520px,94vw);padding:26px;background:#17251eeF;border:1px solid #ffffff44;border-radius:18px;text-align:center}.card h1{font-size:34px;letter-spacing:3px;margin:0}.card p{line-height:1.5;color:#d4dfd5}button{border:1px solid #ffffff55;background:#263a30;color:white;border-radius:12px;font-weight:bold;touch-action:none}#startBtn{padding:15px 28px;background:#4bba78;color:#07150c;font-size:18px;border:0}#mobile{position:fixed;inset:0;pointer-events:none;display:none}#pad{position:absolute;left:15px;bottom:22px;display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px;gap:5px;pointer-events:auto}#pad button,#actions button{font-size:18px;background:#17251ec9}#forward{grid-column:2}#left{grid-column:1;grid-row:2}#back{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}#actions{position:absolute;right:18px;bottom:25px;display:flex;gap:10px;pointer-events:auto}#actions button{width:64px;height:64px;border-radius:50%}#fire{background:#8c302acc!important}#charge{background:#8b6725cc!important}#notice{position:fixed;top:18%;left:50%;transform:translateX(-50%);background:#101a18dd;padding:10px 15px;border-radius:10px;display:none;z-index:3}@media(pointer:coarse){#mobile{display:block}#hint{max-width:40%;font-size:10px}}
 </style>
-</head>
-<body>
-<canvas id="game"></canvas>
-<div id="hud">
- <div id="top">
-  <div class="panel" id="title">FRONTLINE<br><small>OPERATION VALLEY</small></div>
-  <div class="panel" id="timer">22:00</div>
-  <div class="panel" id="scores"><span style="color:#68b8ff">BLUE</span> <b id="blueScore">0</b><br><span style="color:#ff7777">RED</span> <b id="redScore">0</b></div>
- </div>
- <div id="help" class="panel">Ta kontroll över de markerade zonerna. Håll dig nära en zon för att fånga den. WASD/piltangenter eller knapparna på skärmen.</div>
-</div>
-<div id="controls">
- <button class="ctrl" id="up">▲</button><button class="ctrl" id="left">◀</button><button class="ctrl" id="down">▼</button><button class="ctrl" id="right">▶</button>
-</div>
-<div id="notice"></div>
-<div id="start">
- <div class="card">
-  <h1>FRONTLINE</h1><h2>OPERATION VALLEY</h2>
-  <p>En lagbaserad territoriematch i en grön dal. Ta kontroll över zonerna och hjälp ditt lag att dominera kartan.</p>
-  <p><b>22 minuter · Blått lag mot rött lag</b><br>Fungerar på mobil och dator.</p>
-  <button id="startBtn">STARTA MATCH</button>
- </div>
-</div>
+</head><body>
+<div id="hud"><div id="top"><div class="panel" id="title">FRONTLINE<br><small>OPERATION VALLEY</small></div><div class="panel" id="timer">22:00</div><div class="panel" id="scores"><span style="color:#68b8ff">BLUE</span> <b id="blue">0</b><br><span style="color:#ff7777">RED</span> <b id="red">0</b><br>Land: <b id="land">50%</b></div></div><div id="hint" class="panel">WASD: gå · Mus/drag: sikta · Klicka/skjut: skjut · R: ladda om · G: pulsavgift</div><div id="cross">+</div></div>
+<div id="mobile"><div id="pad"><button id="forward">▲</button><button id="left">◀</button><button id="back">▼</button><button id="right">▶</button></div><div id="actions"><button id="fire">SKJUT</button><button id="charge">PULS</button></div></div><div id="notice"></div>
+<div id="start"><div class="card"><h1>FRONTLINE</h1><h2>OPERATION VALLEY</h2><p>En 3D-strid i en öppen dal. Ta kontroll över zonerna tillsammans med ditt lag. Håll koll på fiendesoldaterna.</p><p><b>22 minuter · Blått lag mot rött lag</b><br>First-person · Mobil och dator</p><button id="startBtn">STARTA MATCH</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-(()=>{
-'use strict';
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const $=id=>document.getElementById(id);
-let W=0,H=0,dpr=1,running=false,last=0,elapsed=0,remaining=1320;
-const world={w:1500,h:1000};
-const player={x:750,y:500,r:15,speed:210,team:0};
-const keys={};
-const zones=[
- {x:400,y:300,r:72,owner:-1,progress:0},
- {x:750,y:250,r:72,owner:-1,progress:0},
- {x:1100,y:330,r:72,owner:-1,progress:0},
- {x:520,y:730,r:72,owner:-1,progress:0},
- {x:980,y:720,r:72,owner:-1,progress:0}
-];
-const bots=[];
-for(let i=0;i<10;i++)bots.push({x: i%2?250+Math.random()*180:1050+Math.random()*180,y:180+Math.random()*650,team:i%2,phase:Math.random()*6.28,speed:75+Math.random()*25});
-const trees=[];
-for(let i=0;i<100;i++)trees.push({x:Math.random()*world.w,y:Math.random()*world.h,r:10+Math.random()*16});
-const buildings=[];
-for(let i=0;i<12;i++)buildings.push({x:150+Math.random()*1200,y:100+Math.random()*800,w:45+Math.random()*35,h:35+Math.random()*30});
-let blueScore=0,redScore=0;
-function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
-addEventListener('resize',resize);resize();
-function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
-function camera(){return {x:clamp(player.x-W/2,0,world.w-W),y:clamp(player.y-H/2,0,world.h-H)}}
-function draw(){
- const cam=camera();ctx.clearRect(0,0,W,H);
- ctx.fillStyle='#567b48';ctx.fillRect(0,0,W,H);
- // grassy texture
- for(let y=0;y<H;y+=34)for(let x=0;x<W;x+=38){let n=((x*13+y*7)%17);ctx.fillStyle=n<8?'#5d824d':'#527747';ctx.fillRect(x,y,18,12)}
- // winding dirt paths
- ctx.strokeStyle='#9a8b62';ctx.lineWidth=70;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(80-cam.x,500-cam.y);ctx.bezierCurveTo(400-cam.x,380-cam.y,620-cam.x,620-cam.y,850-cam.x,480-cam.y);ctx.bezierCurveTo(1080-cam.x,340-cam.y,1250-cam.x,550-cam.y,1500-cam.x,430-cam.y);ctx.stroke();
- // distant ridges
- ctx.fillStyle='#405f3e';ctx.beginPath();ctx.moveTo(-cam.x,100-cam.y);for(let x=0;x<=world.w;x+=120)ctx.lineTo(x-cam.x,80+Math.sin(x*.014)*45-cam.y);ctx.lineTo(world.w-cam.x,-cam.y);ctx.lineTo(-cam.x,-cam.y);ctx.fill();
- // buildings
- for(const b of buildings){let x=b.x-cam.x,y=b.y-cam.y;if(x<-100||y<-100||x>W+100||y>H+100)continue;ctx.fillStyle='#766e5b';ctx.fillRect(x-b.w/2,y-b.h/2,b.w,b.h);ctx.fillStyle='#b8aa87';ctx.fillRect(x-b.w/2+5,y-b.h/2+5,b.w-10,7);ctx.fillStyle='#343b35';ctx.fillRect(x-7,y+2,14,b.h/2)}
- // trees
- for(const t of trees){let x=t.x-cam.x,y=t.y-cam.y;if(x<-50||y<-50||x>W+50||y>H+50)continue;ctx.fillStyle='#493d2d';ctx.fillRect(x-3,y,6,t.r);ctx.fillStyle='#244c2c';ctx.beginPath();ctx.arc(x,y-t.r*.35,t.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#356b38';ctx.beginPath();ctx.arc(x-5,y-t.r*.55,t.r*.58,0,Math.PI*2);ctx.fill()}
- // zones
- for(let i=0;i<zones.length;i++){let z=zones[i],x=z.x-cam.x,y=z.y-cam.y;ctx.beginPath();ctx.arc(x,y,z.r,0,Math.PI*2);ctx.fillStyle=z.owner===0?'#258ce044':z.owner===1?'#e0444444':'#ffffff20';ctx.fill();ctx.lineWidth=5;ctx.strokeStyle=z.owner===0?'#68b8ff':z.owner===1?'#ff7777':'#e7e7b0';ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 15px Arial';ctx.textAlign='center';ctx.fillText('ZON '+(i+1),x,y+5);if(z.progress>0&&z.progress<100){ctx.fillStyle='#111a';ctx.fillRect(x-35,y+18,70,6);ctx.fillStyle='#fff';ctx.fillRect(x-35,y+18,70*z.progress/100,6)}}
- // bots
- for(const b of bots){let x=b.x-cam.x,y=b.y-cam.y;ctx.fillStyle=b.team===0?'#4daeff':'#ed6565';ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d9c6a0';ctx.beginPath();ctx.arc(x,y-8,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#17221c';ctx.fillRect(x-10,y+9,20,7)}
- // player
- let px=player.x-cam.x,py=player.y-cam.y;ctx.fillStyle='#d5e6f4';ctx.beginPath();ctx.arc(px,py,17,0,Math.PI*2);ctx.fill();ctx.fillStyle='#287fc0';ctx.beginPath();ctx.arc(px,py-5,10,Math.PI,0);ctx.fill();ctx.fillStyle='#1b2b35';ctx.fillRect(px-11,py+10,22,9);
- // compass marker
- ctx.fillStyle='#fff';ctx.font='12px Arial';ctx.textAlign='left';ctx.fillText('● DU',px+20,py-14);
-}
-function move(dt){
- let dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0);
- if(dx&&dy){dx*=.707;dy*=.707}
- player.x=clamp(player.x+dx*player.speed*dt,20,world.w-20);player.y=clamp(player.y+dy*player.speed*dt,20,world.h-20);
- for(const b of bots){b.phase+=dt;let target=zones.reduce((best,z)=>Math.abs(z.x-b.x)+Math.abs(z.y-b.y)<Math.abs(best.x-b.x)+Math.abs(best.y-b.y)?z:best,zones[0]);let tx=target.x-b.x,ty=target.y-b.y,len=Math.hypot(tx,ty)||1;if(len>30){b.x+=tx/len*b.speed*dt;b.y+=ty/len*b.speed*dt}else{b.x+=Math.cos(b.phase)*8*dt;b.y+=Math.sin(b.phase)*8*dt}}
- for(const z of zones){let blue=0,red=0;if(Math.hypot(player.x-z.x,player.y-z.y)<z.r)blue++;for(const b of bots){if(Math.hypot(b.x-z.x,b.y-z.y)<z.r){if(b.team===0)blue++;else red++}}let diff=blue-red;if(diff!==0)z.progress=clamp(z.progress+diff*dt*14,0,100);if(z.progress>=100)z.owner=0;if(z.progress<=0)z.owner=1}
- blueScore=zones.filter(z=>z.owner===0).length;redScore=zones.filter(z=>z.owner===1).length;
- $('blueScore').textContent=blueScore;$('redScore').textContent=redScore;
-}
-function tick(t){if(!running)return;let dt=Math.min((t-last)/1000,.05);last=t;elapsed+=dt;remaining=Math.max(0,1320-elapsed);let m=Math.floor(remaining/60),s=Math.floor(remaining%60);$('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');move(dt);draw();if(remaining<=0){running=false;showNotice(blueScore===redScore?'Oavgjort!':blueScore>redScore?'BLÅTT LAG VANN!':'RÖTT LAG VANN!');return}requestAnimationFrame(tick)}
-function showNotice(text){const n=$('notice');n.textContent=text;n.style.display='block';setTimeout(()=>n.style.display='none',4500)}
-function start(){if(running)return;running=true;$('start').style.display='none';last=performance.now();requestAnimationFrame(tick)}
-$('startBtn').addEventListener('click',start);
-const map={w:'up',ArrowUp:'up',a:'left',ArrowLeft:'left',s:'down',ArrowDown:'down',d:'right',ArrowRight:'right'};
-addEventListener('keydown',e=>{let k=map[e.key];if(k){keys[k]=true;e.preventDefault()}});
-addEventListener('keyup',e=>{let k=map[e.key];if(k)keys[k]=false});
-for(const id of ['up','down','left','right']){let el=$(id);el.addEventListener('pointerdown',e=>{keys[id]=true;el.setPointerCapture(e.pointerId);e.preventDefault()});for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,()=>keys[id]=false)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const k in keys)keys[k]=false});
-draw();
+(()=>{'use strict';
+const $=id=>document.getElementById(id);let scene,camera,renderer,clock,started=false,remaining=1320,blue=0,red=0,ammo=30,reload=0,fireWait=0,chargeCount=2,chargeWait=0;const keys={},touch={f:0,b:0,l:0,r:0};let yaw=0,pitch=0,drag=null,player={x:0,z:13},bots=[],zones=[],buildings=[];
+function mat(c,rough=.9){return new THREE.MeshStandardMaterial({color:c,roughness:rough})}const mats={grass:mat(0x536d3b),darkgrass:mat(0x354c2d),wood:mat(0x62503b),wall:mat(0x77786e),roof:mat(0x454941),blue:mat(0x315e86),red:mat(0x873f38),skin:mat(0xb58a6a),black:mat(0x252a27),leaf:mat(0x29452d),trunk:mat(0x59432e),sand:mat(0x8c8062)};
+function add(mesh,x,y,z,parent=scene){mesh.position.set(x,y,z);parent.add(mesh);return mesh}function box(x,y,z,sx,sy,sz,m,parent=scene){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.castShadow=true;o.receiveShadow=true;return add(o,x,y,z,parent)}
+function soldier(team,x,z,isPlayer=false){let g=new THREE.Group(),uniform=team===0?mats.blue:mats.red;let torso= new THREE.Mesh(new THREE.BoxGeometry(.65,.85,.34),uniform);torso.position.y=1.25;g.add(torso);let vest=new THREE.Mesh(new THREE.BoxGeometry(.68,.42,.37),mats.black);vest.position.set(0,1.3,-.015);g.add(vest);let head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mats.skin);head.position.y=1.86;g.add(head);let helmet=new THREE.Mesh(new THREE.SphereGeometry(.24,12,8,0,Math.PI*2,0,Math.PI/2),mats.black);helmet.position.y=2.0;g.add(helmet);for(let s of [-1,1]){let leg=new THREE.Mesh(new THREE.BoxGeometry(.23,.72,.25),mats.black);leg.position.set(s*.19,.42,0);g.add(leg);let arm=new THREE.Mesh(new THREE.BoxGeometry(.2,.62,.22),uniform);arm.position.set(s*.42,1.3,0);g.add(arm)}let gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.8),mats.black);gun.position.set(.25,1.25,-.48);g.add(gun);add(g,x,0,z);g.userData={team,isPlayer};return g}
+function tree(x,z,s=1){let g=new THREE.Group();let t=new THREE.Mesh(new THREE.CylinderGeometry(.16*s,.23*s,1.6*s,7),mats.trunk);t.position.y=.8*s;g.add(t);for(let i=0;i<3;i++){let c=new THREE.Mesh(new THREE.ConeGeometry((1.0-i*.16)*s,1.8*s,7),mats.leaf);c.position.y=(1.65+i*.55)*s;g.add(c)}add(g,x,0,z)}
+function building(x,z,w=8,d=6){let g=new THREE.Group();let base=new THREE.Mesh(new THREE.BoxGeometry(w,3.8,d),mats.wall);base.position.y=1.9;g.add(base);let roof=new THREE.Mesh(new THREE.BoxGeometry(w+1,.35,d+1),mats.roof);roof.position.y=3.95;g.add(roof);for(let side of [-1,1]){let win=new THREE.Mesh(new THREE.BoxGeometry(.95,1.1,.12),mats.black);win.position.set(side*w*.25,2,-d/2-.07);g.add(win)}add(g,x,0,z);buildings.push(g);return g}
+function init(){scene=new THREE.Scene();scene.background=new THREE.Color(0x9db4bb);scene.fog=new THREE.Fog(0x9db4bb,65,190);camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,300);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.insertBefore(renderer.domElement,$('hud'));clock=new THREE.Clock();scene.add(new THREE.HemisphereLight(0xdce9ff,0x4c5937,1.45));let sun=new THREE.DirectionalLight(0xffedcf,2.1);sun.position.set(-35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+let ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240,1,1),mats.grass);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);for(let i=0;i<13;i++){let h=new THREE.Mesh(new THREE.ConeGeometry(13+Math.random()*12,18+Math.random()*16,7),mats.darkgrass);h.position.set((Math.random()-.5)*190,7,(Math.random()-.5)*190);scene.add(h)}
+// Dirt roads and scattered rural cover
+let road=new THREE.Mesh(new THREE.PlaneGeometry(13,180),mats.sand);road.rotation.x=-Math.PI/2;road.position.set(0,.015,0);scene.add(road);
+for(let i=0;i<48;i++){let x=(Math.random()-.5)*180,z=(Math.random()-.5)*180;if(Math.abs(x)<12)continue;tree(x,z,.65+Math.random()*.75)}
+building(-27,-22,10,8);building(31,20,9,7);building(-38,32,7,7);building(38,-35,11,8);building(4,-54,8,7);
+// fences, crates and rocks
+for(let i=0;i<35;i++){let x=(Math.random()-.5)*125,z=(Math.random()-.5)*125;if(Math.abs(x)<10&&Math.abs(z)<10)continue;let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.6+Math.random()*1.1,0),mats.sand);rock.position.set(x,.5,z);rock.scale.y=.7;rock.castShadow=true;scene.add(rock)}
+for(let i=0;i<3;i++){let z=-35+i*35;let zone=new THREE.Group();let ring=new THREE.Mesh(new THREE.TorusGeometry(5,.16,8,48),new THREE.MeshBasicMaterial({color:0x45aaff}));ring.rotation.x=Math.PI/2;ring.position.y=.15;zone.add(ring);let beam=new THREE.Mesh(new THREE.CylinderGeometry(4.9,4.9,7,32,1,true),new THREE.MeshBasicMaterial({color:0x45aaff,transparent:true,opacity:.08,side:THREE.DoubleSide}));beam.position.y=3.5;zone.add(beam);add(zone,(i-1)*25,0,-12);zones.push({g:zone,owner:0,progress:0,x:(i-1)*25,z:-12})}
+for(let i=0;i<8;i++){let team=i<4?0:1;let x=(Math.random()-.5)*80+(team?22:-22),z=(Math.random()-.5)*80+(team?-30:30);let g=soldier(team,x,z);bots.push({g,team,health:100,alive:true,cool:Math.random()*2,home:new THREE.Vector3(x,0,z)})}
+let weapon=new THREE.Group();let body=box(.34,-.25,-.65,.22,.2,.72,mats.black,weapon);let barrel=box(.34,-.19,-1.12,.07,.07,.55,mats.roof,weapon);camera.add(weapon);weapon.position.set(.42,-.38,-.1);scene.add(camera);camera.position.set(0,1.72,13);}
+function notify(t){$('notice').textContent=t;$('notice').style.display='block';clearTimeout(notify.t);notify.t=setTimeout(()=>$('notice').style.display='none',1700)}function updateHud(){ $('blue').textContent=blue;$('red').textContent=red;$('land').textContent=Math.round(50+blue-red)+'%';let m=Math.floor(remaining/60),s=Math.floor(remaining%60);$('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
+function shoot(){if(!started||reload>0||fireWait>0)return;if(ammo<=0){reload=1.3;notify('Laddar om...');return}ammo--;fireWait=.22;let dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),origin=camera.position.clone();let best=null,bestD=55;for(let b of bots){if(!b.alive||b.team===0)continue;let p=b.g.position.clone().add(new THREE.Vector3(0,1.2,0)),v=p.clone().sub(origin),d=v.length();if(d<bestD&&dir.dot(v.normalize())>.986){best=b;bestD=d}}if(best){best.health-=50;if(best.health<=0){best.alive=false;best.g.visible=false;blue+=2;notify('Fiende eliminerad +2 poäng')}else notify('Träff!')}updateHud()}
+function pulse(){if(!started||chargeCount<=0||chargeWait>0)return;chargeCount--;chargeWait=2;let target=buildings.slice().sort((a,b)=>a.position.distanceTo(camera.position)-b.position.distanceTo(camera.position))[0];if(target&&target.position.distanceTo(camera.position)<38){scene.remove(target);buildings=buildings.filter(x=>x!==target);notify('Pulsavgift! Byggnaden slogs ut')}else notify('Pulsavgift använd');}
+function update(dt){remaining-=dt;if(remaining<=0){remaining=0;started=false;notify(blue>=red?'BLÅTT LAG VANN!':'RÖTT LAG VANN!');$('start').style.display='flex';$('startBtn').textContent='SPELA IGEN'}fireWait=Math.max(0,fireWait-dt);chargeWait=Math.max(0,chargeWait-dt);if(reload>0){reload-=dt;if(reload<=0)ammo=30}
+let f=(keys.KeyW||touch.f?1:0)-(keys.KeyS||touch.b?1:0),s=(keys.KeyD||touch.r?1:0)-(keys.KeyA||touch.l?1:0);let speed=keys.ShiftLeft?9:6;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,f*speed*dt);camera.position.addScaledVector(right,s*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-105,105);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-105,105);
+for(let z of zones){let d=Math.hypot(camera.position.x-z.x,camera.position.z-z.z);if(d<5.5){z.progress=Math.min(100,z.progress+dt*13);z.g.children[0].material.color.setHex(0x45aaff);if(z.progress>=100&&z.owner===0){z.owner=1;blue+=3;notify('ZON SÄKRAD +3')}}}
+for(let b of bots){if(!b.alive)continue;b.cool-=dt;let target=new THREE.Vector3(camera.position.x,0,camera.position.z);let enemyDist=b.g.position.distanceTo(target);if(b.team===1&&enemyDist<35){b.g.lookAt(target.x,1,b.g.position.z+(target.z-b.g.position.z));if(enemyDist>11){let v=target.sub(b.g.position).normalize();b.g.position.addScaledVector(v,dt*1.7)}else if(b.cool<=0){b.cool=1.8;}}else{let home=b.home;let d=b.g.position.distanceTo(home);if(d>4)b.g.position.lerp(home,dt*.15)} }
+updateHud()}
+function loop(){requestAnimationFrame(loop);if(!started||!renderer)return;let dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera)}
+$('startBtn').addEventListener('click',()=>{if(!renderer)init();$('start').style.display='none';started=true;remaining=1320;blue=0;red=0;clock.start();updateHud();notify('Matchen har börjat!')});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR'){reload=1.3;notify('Laddar om...')}if(e.code==='KeyG')pulse()});addEventListener('keyup',e=>keys[e.code]=false);addEventListener('resize',()=>{if(renderer){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});addEventListener('mousedown',()=>{if(started)shoot()});addEventListener('click',()=>{if(started&&renderer&&renderer.domElement.requestPointerLock&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock()});addEventListener('mousemove',e=>{if(started&&document.pointerLockElement){yaw-=e.movementX*.002;pitch-=e.movementY*.002;pitch=THREE.MathUtils.clamp(pitch,-1.2,1.2);camera.rotation.set(pitch,yaw,0,'YXZ')}});renderer&&null;
+// Touch drag to look around
+addEventListener('touchstart',e=>{if(!started)return;let t=e.changedTouches[0];if(t.clientX>innerWidth*.32)drag={x:t.clientX,y:t.clientY,id:t.identifier}},{passive:true});addEventListener('touchmove',e=>{if(!drag)return;for(let t of e.changedTouches)if(t.identifier===drag.id){let dx=t.clientX-drag.x,dy=t.clientY-drag.y;drag.x=t.clientX;drag.y=t.clientY;yaw-=dx*.006;pitch=THREE.MathUtils.clamp(pitch-dy*.006,-1.2,1.2);camera.rotation.set(pitch,yaw,0,'YXZ')}},{passive:true});addEventListener('touchend',()=>drag=null);
+function hold(id,key){let el=$(id);el.addEventListener('touchstart',e=>{e.preventDefault();touch[key]=1},{passive:false});el.addEventListener('touchend',e=>{e.preventDefault();touch[key]=0},{passive:false});el.addEventListener('mousedown',()=>touch[key]=1);el.addEventListener('mouseup',()=>touch[key]=0);el.addEventListener('mouseleave',()=>touch[key]=0)}hold('forward','f');hold('back','b');hold('left','l');hold('right','r');$('fire').addEventListener('touchstart',e=>{e.preventDefault();shoot()},{passive:false});$('fire').addEventListener('click',shoot);$('charge').addEventListener('click',pulse);$('charge').addEventListener('touchstart',e=>{e.preventDefault();pulse()},{passive:false});
+loop();
 })();
-</script>
-</body>
-</html>
+</script></body></html>
+
