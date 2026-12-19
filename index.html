@@ -1,1 +1,125 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>OPERATION: DUSTLINE</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d10;color:#e8ece8;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%;background:#151d20}
+#hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}
+#top{position:absolute;top:14px;left:16px;font-size:12px;letter-spacing:2px;color:#c5d0c8}
+#mission{position:absolute;top:38px;left:16px;font-weight:bold;font-size:14px}
+#stats{position:absolute;right:16px;top:15px;text-align:right;font-size:13px;line-height:1.6}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;font-weight:200;color:#e8eee8}
+#bottom{position:absolute;bottom:18px;left:18px;font-size:13px;line-height:1.6}
+#ammo{position:absolute;bottom:18px;right:18px;text-align:right;font-size:22px;font-weight:bold}
+#hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font-size:11px;color:#d4d8d1;white-space:nowrap}
+#overlay{position:absolute;inset:0;background:linear-gradient(120deg,rgba(5,9,11,.94),rgba(17,26,28,.88));display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+.panel{max-width:520px}.eyebrow{letter-spacing:5px;color:#a6b69f;font-size:11px}.panel h1{font-size:clamp(34px,8vw,64px);line-height:.95;margin:14px 0}.panel p{color:#bac4be;line-height:1.6;font-size:14px}
+button{pointer-events:auto;background:#b9c5ad;color:#101613;border:0;padding:15px 26px;font-weight:bold;letter-spacing:2px;margin-top:12px;border-radius:2px}
+#touch{position:absolute;inset:0;pointer-events:none;display:none}
+.pad{position:absolute;bottom:55px;width:125px;height:125px;border:1px solid #ffffff55;border-radius:50%;background:#ffffff0b;pointer-events:auto;touch-action:none}
+#move{left:22px}#look{right:22px}
+#fire,#reload{position:absolute;right:35px;pointer-events:auto;touch-action:none;border-radius:50%;background:#d6ded02a;border:1px solid #ffffff77;color:white;display:grid;place-items:center}
+#fire{bottom:205px;width:70px;height:70px}#reload{bottom:125px;width:54px;height:54px;font-size:11px}
+@media(pointer:coarse){#touch{display:block}#hint{bottom:10px;font-size:9px}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="top">DUSTLINE SECURITY GROUP // TRAINING SECTOR 04</div>
+ <div id="mission">OBJECTIVE: CLEAR THE COMPOUND</div>
+ <div id="stats">VITALS <span id="health">100</span>%<br>TARGETS <span id="kills">0</span>/8</div>
+ <div id="cross">+</div>
+ <div id="bottom">OPERATOR 01<br>SECTOR: DRY VALLEY</div>
+ <div id="ammo"><span id="mag">30</span> <span style="font-size:12px;color:#aeb8b0">/ <span id="reserve">90</span></span></div>
+ <div id="hint">WASD MOVE · MOUSE LOOK · CLICK FIRE · R RELOAD</div>
+</div>
+<div id="touch"><div id="move" class="pad"></div><div id="look" class="pad"></div><div id="fire">FIRE</div><div id="reload">RELOAD</div></div>
+<div id="overlay"><div class="panel"><div class="eyebrow">TACTICAL FPS EXPERIENCE</div><h1>OPERATION<br>DUSTLINE</h1><p>Enter a remote training compound. Locate and tag all eight hostile training drones. Stay alert, manage your magazine, and clear the sector.</p><p><b>Desktop:</b> WASD + mouse. <b>Mobile:</b> left pad to move, right pad to look, FIRE to shoot.</p><button id="start">DEPLOY</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,started=false,paused=false,player={x:0,y:0,a:0,hp:100},ammo=30,reserve=90,kills=0,reloading=false,lastShot=0,flash=0,damageFlash=0;
+const map=[
+"1111111111111111",
+"1000000000000001",
+"1000001000000001",
+"1000001000000001",
+"1000000000000001",
+"1000110001100001",
+"1000000000000001",
+"1000000000000001",
+"1000010000000001",
+"1000010000000001",
+"1000000000000001",
+"1000001100000001",
+"1000000000000001",
+"1000000000000001",
+"1000000000000001",
+"1111111111111111"];
+const drones=[];
+for(let i=0;i<8;i++){let spots=[[4.5,2.5],[11.5,2.5],[7.5,4.5],[2.5,7.5],[12.5,7.5],[8.5,9.5],[3.5,12.5],[12.5,13.5]];drones.push({x:spots[i][0],y:spots[i][1],alive:true,phase:Math.random()*6,hit:0});}
+let keys={},zBuffer=[],moveTouch={x:0,y:0},lookTouch=0;
+function resize(){W=canvas.width=innerWidth*devicePixelRatio;H=canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(1,0,0,1,0,0)}addEventListener('resize',resize);resize();
+function wall(x,y){return map[Math.floor(y)]?.[Math.floor(x)]!=='0'}
+function norm(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a}
+function ray(angle){let d=0,hit=0,side=0;while(d<22){d+=.025;let x=player.x+Math.cos(angle)*d,y=player.y+Math.sin(angle)*d;if(wall(x,y)){hit=1;break}}return {d,hit,side,x:player.x+Math.cos(angle)*d,y:player.y+Math.sin(angle)*d}}
+function draw(){
+ const sky=ctx.createLinearGradient(0,0,0,H*.55);sky.addColorStop(0,'#65777b');sky.addColorStop(1,'#b1a58a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H*.55);
+ const ground=ctx.createLinearGradient(0,H*.48,0,H);ground.addColorStop(0,'#625b49');ground.addColorStop(1,'#252923');ctx.fillStyle=ground;ctx.fillRect(0,H*.48,W,H*.52);
+ // distant haze
+ ctx.fillStyle='#d5c7a0';ctx.globalAlpha=.12;ctx.fillRect(0,H*.45,W,H*.12);ctx.globalAlpha=1;
+ const fov= Math.PI/2.8,cols=Math.ceil(W/3);zBuffer.length=cols;
+ for(let i=0;i<cols;i++){let a=player.a-fov/2+(i/cols)*fov,r=ray(a),dist=r.d*Math.cos(a-player.a);zBuffer[i]=dist;
+  let wallH=Math.min(H*1.6,H/(dist+.08)),top=H*.5-wallH*.5;
+  let shade=Math.max(35,145-dist*8)*(Math.abs((r.x%1)-.5)>.48?.78:1);
+  ctx.fillStyle=`rgb(${shade*.76},${shade*.78},${shade*.72})`;ctx.fillRect(i*3,top,4,wallH);
+  ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(i*3,top,1,wallH);
+  // wall seams
+  if(Math.floor(r.x*2)%2===0){ctx.fillStyle='rgba(20,25,23,.16)';ctx.fillRect(i*3,top+wallH*.48,4,2)}
+ }
+ // objects rendered back to front
+ let visible=drones.filter(d=>d.alive).map(d=>({...d,dist:Math.hypot(d.x-player.x,d.y-player.y)})).sort((a,b)=>b.dist-a.dist);
+ for(const d of visible){let ang=norm(Math.atan2(d.y-player.y,d.x-player.x)-player.a);if(Math.abs(ang)>fov*.62)continue;
+  let sx=(.5+ang/fov)*W, size=Math.min(H*.65,H/(d.dist+.1)*.52),idx=Math.max(0,Math.min(cols-1,Math.floor(sx/W*cols)));
+  if(d.dist>zBuffer[idx])continue;
+  let sy=H*.5-size*.46+Math.sin(performance.now()/400+d.phase)*size*.025;
+  ctx.fillStyle='#11191a';ctx.fillRect(sx-size*.22,sy+size*.2,size*.44,size*.55);
+  ctx.fillStyle=d.hit>0?'#d9b36b':'#65766f';ctx.fillRect(sx-size*.2,sy+size*.15,size*.4,size*.33);
+  ctx.fillStyle='#b9c4b8';ctx.fillRect(sx-size*.13,sy+size*.23,size*.26,size*.07);
+  ctx.fillStyle='#e2a35d';ctx.fillRect(sx-size*.09,sy+size*.26,size*.045,size*.035);ctx.fillRect(sx+size*.045,sy+size*.26,size*.045,size*.035);
+  ctx.fillStyle='#1b2422';ctx.fillRect(sx-size*.24,sy+size*.68,size*.16,size*.26);ctx.fillRect(sx+size*.08,sy+size*.68,size*.16,size*.26);
+  if(d.hit>0)d.hit-=.04;
+ }
+ // weapon silhouette
+ ctx.save();ctx.translate(W*.5,H);ctx.fillStyle='#111615';ctx.beginPath();ctx.moveTo(-W*.11,0);ctx.lineTo(-W*.075,-H*.15);ctx.lineTo(-W*.025,-H*.19);ctx.lineTo(W*.025,-H*.19);ctx.lineTo(W*.075,-H*.15);ctx.lineTo(W*.11,0);ctx.fill();
+ ctx.fillStyle='#303b36';ctx.fillRect(-W*.035,H*-.22,W*.07,H*.13);ctx.fillStyle='#68766a';ctx.fillRect(-W*.018,H*-.27,W*.036,H*.07);ctx.fillStyle='#0a0e0d';ctx.fillRect(-W*.012,H*-.29,W*.024,H*.04);
+ if(flash>0){ctx.fillStyle='#ffe2a1';ctx.beginPath();ctx.arc(0,-H*.3,18*devicePixelRatio,0,Math.PI*2);ctx.fill();flash--}
+ ctx.restore();
+ if(damageFlash>0){ctx.fillStyle=`rgba(150,35,20,${damageFlash/30*.22})`;ctx.fillRect(0,0,W,H);damageFlash--}
+}
+function update(dt){if(!started)return;let speed=2.3*dt,dx=0,dy=0;if(keys.w)dy+=1;if(keys.s)dy-=1;if(keys.a)dx-=1;if(keys.d)dx+=1;dx+=moveTouch.x;dy+=moveTouch.y;let l=Math.hypot(dx,dy);if(l){dx/=l;dy/=l;let nx=player.x+(Math.cos(player.a)*dy-Math.sin(player.a)*dx)*speed,ny=player.y+(Math.sin(player.a)*dy+Math.cos(player.a)*dx)*speed;if(!wall(nx,player.y))player.x=nx;if(!wall(player.x,ny))player.y=ny;}
+ for(const d of drones){if(!d.alive)continue;let dist=Math.hypot(d.x-player.x,d.y-player.y);if(dist<5.5&&Math.random()<dt*.12){player.hp=Math.max(0,player.hp-1);damageFlash=12;document.getElementById('health').textContent=player.hp}}
+}
+function shoot(){if(!started||reloading||performance.now()-lastShot<180)return;lastShot=performance.now();if(ammo<=0){beep(100,0.07);return}ammo--;flash=4;beep(75,.055);let best=null,bestDist=99;
+ for(const d of drones){if(!d.alive)continue;let a=norm(Math.atan2(d.y-player.y,d.x-player.x)-player.a),dist=Math.hypot(d.x-player.x,d.y-player.y);if(Math.abs(a)<.065&&dist<bestDist){let r=ray(player.a);if(r.d>dist-.35){best=d;bestDist=dist}}}
+ if(best){best.alive=false;kills++;document.getElementById('kills').textContent=kills;if(kills===8){document.getElementById('mission').textContent='SECTOR CLEARED';setTimeout(()=>endScreen('MISSION COMPLETE','All training drones tagged. Sector 04 is secure.'),500)}}
+ document.getElementById('mag').textContent=ammo;
+}
+function reload(){if(reloading||ammo===30||reserve<=0)return;reloading=true;beep(180,.1);setTimeout(()=>{let n=Math.min(30-ammo,reserve);ammo+=n;reserve-=n;document.getElementById('mag').textContent=ammo;document.getElementById('reserve').textContent=reserve;reloading=false;},1100)}
+let audio;function beep(freq,dur){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.value=freq;g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch(e){}}
+function endScreen(title,desc){document.getElementById('overlay').style.display='flex';document.querySelector('.panel h1').innerHTML=title.replace(' ','<br>');document.querySelector('.panel p').textContent=desc;document.getElementById('start').textContent='PLAY AGAIN';started=false}
+document.getElementById('start').onclick=()=>{document.getElementById('overlay').style.display='none';player={x:2,y:2,a:0,hp:100};ammo=30;reserve=90;kills=0;drones.forEach((d,i)=>{let spots=[[4.5,2.5],[11.5,2.5],[7.5,4.5],[2.5,7.5],[12.5,7.5],[8.5,9.5],[3.5,12.5],[12.5,13.5]];d.x=spots[i][0];d.y=spots[i][1];d.alive=true});['health','mag','reserve','kills'].forEach((id)=>document.getElementById(id).textContent=({health:100,mag:30,reserve:90,kills:0})[id]);document.getElementById('mission').textContent='OBJECTIVE: CLEAR THE COMPOUND';started=true;last=performance.now();if(matchMedia('(pointer:fine)').matches)canvas.requestPointerLock?.()};
+let last=performance.now();function loop(t){let dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')reload()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener('click',()=>{if(started&&document.pointerLockElement!==canvas&&matchMedia('(pointer:fine)').matches)canvas.requestPointerLock?.();shoot()});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)player.a+=e.movementX*.0022});
+addEventListener('mousedown',e=>{if(e.button===0&&started)shoot()});
+const bindPad=(id,fn)=>{let el=document.getElementById(id),active=false,lastX=0,lastY=0;el.addEventListener('pointerdown',e=>{active=true;lastX=e.clientX;lastY=e.clientY;el.setPointerCapture(e.pointerId)});el.addEventListener('pointermove',e=>{if(!active)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;fn(dx,dy)});['pointerup','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>{active=false;fn(0,0,true)}))};
+bindPad('move',(dx,dy,end)=>{if(end){moveTouch={x:0,y:0};return}moveTouch={x:Math.max(-1,Math.min(1,dx/28)),y:-Math.max(-1,Math.min(1,dy/28))}});
+bindPad('look',(dx,dy,end)=>{if(!end)player.a+=dx*.009});
+document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});document.getElementById('reload').addEventListener('pointerdown',e=>{e.preventDefault();reload()});
+})();
+</script></body></html>
